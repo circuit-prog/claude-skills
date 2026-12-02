@@ -13,8 +13,9 @@ import { enemyMoraleMultiplier } from './milestones.ts';
 import { hitFlash, deathBurst, spawnBurst } from './effects.ts';
 
 // Daily check: spawn any wave whose day matches the current world day.
+// Fires in both preparation and siege phases — raider waves are scheduled
+// pre-Day-30 to teach the player that outlying farms need defending too.
 export function spawnWavesDay(world: World): void {
-  if (world.phase !== 'siege') return;
   for (const w of WAVES) {
     if (w.day !== world.day) continue;
     spawnWave(world, w);
@@ -83,15 +84,27 @@ export function advanceEnemiesTick(world: World): void {
 
     const def = ENEMIES[enemy.kind];
 
-    // If we're adjacent to the keep, smash it.
-    if (taxicab(pos.x, pos.y, keepPos.x, keepPos.y) <= 1) {
-      tryAttackBuilding(world, enemy, keepId);
+    // Raiders pick a nearby undefended farm (or house in the slums) and
+    // burn it, rather than throwing themselves at the walls. Once there are
+    // no farms left to burn, they fall back to keep-attack behaviour.
+    const targetBuildingId = def.targetPriority === 'farms-then-keep'
+      ? findClosestBuilding(world, pos.x, pos.y, ['farm', 'house', 'warehouse'])
+      : null;
+    const targetPos = targetBuildingId !== null
+      ? world.components.position.map.get(targetBuildingId)
+      : keepPos;
+    const goalId = targetBuildingId ?? keepId;
+    const goalPos = targetPos ?? keepPos;
+
+    // If we're adjacent to the current goal, smash it.
+    if (taxicab(pos.x, pos.y, goalPos.x, goalPos.y) <= 1) {
+      tryAttackBuilding(world, enemy, goalId);
       continue;
     }
 
     // If we're adjacent to a wall blocking our planned path, break it.
     const adjacentWall = findAdjacentBuilding(world, pos.x, pos.y, ['wall', 'gatehouse', 'tower']);
-    if (adjacentWall !== null && pathRequiresBreak(world, pos, keepPos)) {
+    if (adjacentWall !== null && pathRequiresBreak(world, pos, goalPos)) {
       tryAttackBuilding(world, enemy, adjacentWall);
       continue;
     }
@@ -102,12 +115,12 @@ export function advanceEnemiesTick(world: World): void {
     enemy.moveCooldown = def.ticksPerStep;
 
     if (enemy.path.length === 0
-        || enemy.pathTargetX !== keepPos.x
-        || enemy.pathTargetY !== keepPos.y) {
-      enemy.path = findPath(world.tilemap, pos.x, pos.y, keepPos.x, keepPos.y,
-        (x, y) => isBlockedForEnemy(world, x, y, keepPos.x, keepPos.y));
-      enemy.pathTargetX = keepPos.x;
-      enemy.pathTargetY = keepPos.y;
+        || enemy.pathTargetX !== goalPos.x
+        || enemy.pathTargetY !== goalPos.y) {
+      enemy.path = findPath(world.tilemap, pos.x, pos.y, goalPos.x, goalPos.y,
+        (x, y) => isBlockedForEnemy(world, x, y, goalPos.x, goalPos.y));
+      enemy.pathTargetX = goalPos.x;
+      enemy.pathTargetY = goalPos.y;
     }
 
     if (enemy.path.length === 0) {
@@ -123,7 +136,7 @@ export function advanceEnemiesTick(world: World): void {
 
     const next = enemy.path[0]!;
     // If the next tile became blocked since last plan, drop the path and try again.
-    if (isBlockedForEnemy(world, next.x, next.y, keepPos.x, keepPos.y)) {
+    if (isBlockedForEnemy(world, next.x, next.y, goalPos.x, goalPos.y)) {
       enemy.path = [];
       continue;
     }

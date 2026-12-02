@@ -136,12 +136,14 @@ describe('duty assignment', () => {
 });
 
 describe('wave spawning + siege phase', () => {
-  it('preparation phase blocks waves even on a scheduled day', () => {
+  it('early raider waves fire even during the preparation phase', () => {
+    // Day 10 is a raider probe — part of the "farms get burned before the
+    // real siege" teaching moment. Phase gate was lifted when raiders
+    // gained their own targeting behaviour.
     const w = newWorld();
-    // Jump straight to a known wave day without flipping the phase.
-    w.day = 31;
+    w.day = 10;
     spawnWavesDay(w);
-    expect(totalEnemies(w)).toBe(0);
+    expect(totalEnemies(w)).toBe(3);
   });
 
   it('siege phase spawns the scheduled wave', () => {
@@ -149,7 +151,7 @@ describe('wave spawning + siege phase', () => {
     forceStartSiege(w);
     w.day = 31;
     spawnWavesDay(w);
-    // First wave is 6 raiders.
+    // First post-prep wave is 6 raiders.
     expect(totalEnemies(w)).toBe(6);
   });
 
