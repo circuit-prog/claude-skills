@@ -14,6 +14,7 @@ import { advanceSoldiersTick } from './military.ts';
 import { maybeFireMilestoneDay } from './milestones.ts';
 import { advanceEventsDay } from './events.ts';
 import { evaluateEndConditions } from './victory.ts';
+import { advanceEffects } from './effects.ts';
 
 // One simulation tick. The loop calls this at CONFIG.tickMs cadence.
 // Per-day systems fire only when the tick rolls the calendar.
@@ -27,6 +28,7 @@ export function simulate(world: World): void {
   produceResourcesTick(world);
   advanceEnemiesTick(world);
   advanceSoldiersTick(world);
+  advanceEffects();
 
   if (dayRolled) {
     // Order: milestone (act-break narration + scripted triggers like the

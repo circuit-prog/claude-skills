@@ -10,6 +10,7 @@ import { findPath } from '../world/pathfinding.ts';
 import { getBuildingAt, inBounds } from '../world/tilemap.ts';
 import { effectiveBuff } from '../world/world.ts';
 import { enemyMoraleMultiplier } from './milestones.ts';
+import { hitFlash, deathBurst, spawnBurst } from './effects.ts';
 
 // Daily check: spawn any wave whose day matches the current world day.
 export function spawnWavesDay(world: World): void {
@@ -32,6 +33,7 @@ function spawnWave(world: World, wave: Wave): void {
       const id = allocate(world.entities);
       setComponent(world.components.position, id, { x: sx, y: sy });
       setComponent(world.components.health, id, { hp: def.hp, max: def.hp });
+      spawnBurst(sx, sy);
       const enemy: Enemy = {
         kind, faction: wave.faction,
         attackCooldown: 0, moveCooldown: nextInt(world.rng, def.ticksPerStep),
@@ -207,9 +209,12 @@ function tryAttackBuilding(world: World, enemy: Enemy, buildingId: EntityId): vo
   const reliefMult = enemyMoraleMultiplier(world);   // 0.6 after relief sighted
   const damage = Math.max(1, Math.round((def.wallDamage - Math.floor((hp.max * (wallBuff - 1)) / 50)) * reliefMult));
   hp.hp -= damage;
+  const bPos = world.components.position.map.get(buildingId);
+  if (bPos) hitFlash(bPos.x, bPos.y);
   if (hp.hp <= 0) {
     hp.hp = 0;
     b.state = 'ruined';
+    if (bPos) deathBurst(bPos.x, bPos.y);
     // Free the tile so the path planner can route through.
     const pos = world.components.position.map.get(buildingId);
     if (pos) world.tilemap.buildingAt[pos.y * world.tilemap.width + pos.x] = null;

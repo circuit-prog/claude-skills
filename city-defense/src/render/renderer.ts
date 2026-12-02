@@ -4,6 +4,7 @@ import { resizeCamera, fitZoomFor } from './camera.ts';
 import {
   drawTerrain, drawGrid, drawCityDecorations, drawBuildings,
   drawSoldiers, drawEnemies, drawHoverTile, drawDistrictLabels, drawCompassRose,
+  drawEffects,
 } from './layers.ts';
 
 export interface RenderContext {
@@ -93,6 +94,7 @@ export function render(rc: RenderContext, world: World): void {
     drawBuildings(ctx, world, cam);
     drawSoldiers(ctx, world, cam);
     drawEnemies(ctx, world, cam);
+    drawEffects(ctx, cam);
     if (rc.hoverTile) {
       drawHoverTile(ctx, cam, rc.hoverTile.x, rc.hoverTile.y, rc.hoverTile.valid);
     }

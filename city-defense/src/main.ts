@@ -10,6 +10,9 @@ import type { RenderContext } from './render/renderer.ts';
 import { mountHud } from './ui/hud.ts';
 import type { Hud } from './ui/hud.ts';
 import { mountGameOver } from './ui/gameOver.ts';
+import { mountTutorial } from './ui/tutorial.ts';
+import { markUserGesture, setMuted, isMuted } from './engine/audio.ts';
+import { clearEffects } from './systems/effects.ts';
 import { mountSetupScreen } from './setup/setupScreen.ts';
 import { placeBuilding, placeStartingWalls, placeStartingCity } from './systems/construction.ts';
 import { spawnStartingArmy, conscriptPeasants, hireMercenaries } from './systems/recruitment.ts';
@@ -143,6 +146,8 @@ const gameOver = mountGameOver(hudRoot, () => {
   void startFreshGame();
 });
 
+const tutorial = mountTutorial(hudRoot);
+
 hud = mountHud(hudRoot, {
   setSpeed: (s: SpeedSetting) => { world.speed = s; refreshHud(); },
   selectBuilding: (k) => { selectedBuilding = k; refreshHud(); },
@@ -218,6 +223,24 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { selectedBuilding = null; refreshHud(); }
 });
 
+// Browsers require a user gesture before AudioContext can play; mark one
+// for the audio module on the first click / keydown anywhere.
+window.addEventListener('pointerdown', markUserGesture, { once: false });
+window.addEventListener('keydown', markUserGesture, { once: false });
+
+// Mute toggle button pinned to the top-right.
+const muteBtn = document.createElement('button');
+muteBtn.style.cssText = `
+  position: absolute; top: 0.5rem; right: 0.8rem; z-index: 18;
+  background: rgba(0,0,0,0.6); color: #f0e4c8; border: 1px solid #5a4530;
+  padding: 0.3rem 0.6rem; font-family: inherit; font-size: 0.85rem;
+  cursor: pointer;
+`;
+function updateMuteLabel() { muteBtn.textContent = isMuted() ? 'Audio off' : 'Audio on'; }
+updateMuteLabel();
+muteBtn.addEventListener('click', () => { setMuted(!isMuted()); updateMuteLabel(); });
+hudRoot.append(muteBtn);
+
 bindAutosaveTriggers(() => world);
 
 // Surface any otherwise-silent errors as a status banner. Without this,
@@ -263,6 +286,11 @@ async function startFreshGame(): Promise<void> {
       refreshHud();
       loop = createLoop(world, simulate, renderFn);
       loop.start();
+      clearEffects(world);
+      if (!tutorial.hasSeen()) {
+        world.speed = 0;
+        tutorial.show();
+      }
       return;
     } catch (err) {
       console.error('failed to start new game:', err);

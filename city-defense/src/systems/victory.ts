@@ -1,5 +1,6 @@
 import type { World } from '../world/world.ts';
 import { CONFIG } from '../data/config.ts';
+import { play } from '../engine/audio.ts';
 
 // Final-pass system: evaluate the three loss conditions and the win condition.
 // Runs last each day. Order matters when more than one condition fires the
@@ -11,6 +12,7 @@ export function evaluateEndConditions(world: World): void {
   // (Wave/AI system will land this in Phase 6; predicate stubbed for now.)
   if (isKeepLost(world)) {
     world.gameOver = { reason: 'captured', day: world.day };
+    play('alert');
     return;
   }
 
@@ -18,6 +20,7 @@ export function evaluateEndConditions(world: World): void {
   const threshold = CONFIG.startingPopulation * CONFIG.starvationDeathThresholdPct / 100;
   if (world.population.starvationDeaths >= threshold) {
     world.gameOver = { reason: 'starved', day: world.day };
+    play('alert');
     return;
   }
 
@@ -27,6 +30,7 @@ export function evaluateEndConditions(world: World): void {
   // Win: survived to the deadline.
   if (world.day >= world.daysToSurvive) {
     world.gameOver = { reason: 'victory', day: world.day };
+    play('horn');
   }
 }
 

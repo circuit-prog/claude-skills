@@ -5,6 +5,7 @@ import type { BuildingKind, Building } from '../ecs/components.ts';
 import { buildingDef } from '../data/buildings.ts';
 import { getTerrain, getBuildingAt, setBuildingAt, inBounds } from '../world/tilemap.ts';
 import { CONFIG } from '../data/config.ts';
+import { play } from '../engine/audio.ts';
 
 export type PlaceResult =
   | { ok: true; entity: number }
@@ -50,6 +51,7 @@ export function placeBuilding(
   setComponent(world.components.building, id, b);
   setComponent(world.components.health, id, { hp: def.maxHp, max: def.maxHp });
   setBuildingAt(world.tilemap, x, y, id);
+  if (!opts.instant && !opts.freeOfCost) play('build');
   return { ok: true, entity: id };
 }
 

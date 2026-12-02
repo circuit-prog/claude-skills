@@ -7,6 +7,8 @@ import type { Terrain } from '../world/tilemap.ts';
 import type { BuildingKind, DutyKind, UnitKind } from '../ecs/components.ts';
 import { each, getComponent } from '../ecs/store.ts';
 import { DISTRICTS } from '../data/districts.ts';
+import { allEffects } from '../systems/effects.ts';
+import type { Effect } from '../systems/effects.ts';
 
 // Parchment-toned palette inspired by the hand-drawn city-map look:
 // muted olive grasses, sepia roads, slate-blue water, dark-olive forest,
@@ -736,4 +738,79 @@ export function drawHoverTile(
   ctx.strokeStyle = valid ? '#a0e0a0' : '#e0a0a0';
   ctx.lineWidth = 2 / cam.zoom;
   ctx.strokeRect(tx * ts + 1, ty * ts + 1, ts - 2, ts - 2);
+}
+
+// Transient combat/spawn effects — hit flashes, projectile arcs, smoke
+// puffs, death bursts. Each has an `age` and `life`; alpha fades over its
+// lifetime. Uses the shared world transform (world tiles, not screen px).
+export function drawEffects(ctx: CanvasRenderingContext2D, cam: Camera): void {
+  const ts = CONFIG.tileSize;
+  for (const e of allEffects()) {
+    const t = e.age / e.life;    // 0 → 1 across lifetime
+    const fade = 1 - t;
+    switch (e.kind) {
+      case 'hit': drawHit(ctx, e, ts, fade); break;
+      case 'death': drawDeath(ctx, e, ts, fade); break;
+      case 'arrow': drawArrow(ctx, e, ts, fade, cam.zoom); break;
+      case 'smoke': drawSmoke(ctx, e, ts, fade, t); break;
+      case 'spawn': drawSpawnMark(ctx, e, ts, fade, cam.zoom); break;
+    }
+  }
+}
+
+function drawHit(ctx: CanvasRenderingContext2D, e: Effect, ts: number, fade: number): void {
+  const cx = e.x * ts + ts / 2;
+  const cy = e.y * ts + ts / 2;
+  ctx.fillStyle = `rgba(255, 224, 128, ${0.85 * fade})`;
+  ctx.beginPath();
+  ctx.arc(cx, cy, ts * 0.35 * (1 - fade * 0.3), 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = `rgba(255, 200, 80, ${fade})`;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+}
+
+function drawDeath(ctx: CanvasRenderingContext2D, e: Effect, ts: number, fade: number): void {
+  const cx = e.x * ts + ts / 2;
+  const cy = e.y * ts + ts / 2;
+  const r = ts * 0.5 * (1 - fade * 0.4);
+  ctx.fillStyle = `rgba(192, 64, 64, ${0.8 * fade})`;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawArrow(ctx: CanvasRenderingContext2D, e: Effect, ts: number, fade: number, zoom: number): void {
+  if (e.tx === undefined || e.ty === undefined) return;
+  const fromX = e.x * ts + ts / 2;
+  const fromY = e.y * ts + ts / 2;
+  const toX = e.tx * ts + ts / 2;
+  const toY = e.ty * ts + ts / 2;
+  ctx.strokeStyle = `rgba(240, 220, 160, ${fade})`;
+  ctx.lineWidth = 2 / zoom;
+  ctx.beginPath();
+  ctx.moveTo(fromX, fromY);
+  ctx.lineTo(toX, toY);
+  ctx.stroke();
+}
+
+function drawSmoke(ctx: CanvasRenderingContext2D, e: Effect, ts: number, fade: number, t: number): void {
+  const cx = e.x * ts + ts / 2;
+  const cy = e.y * ts + ts / 2 - t * 6;    // drift upward
+  const r = ts * 0.3 * (0.5 + t);
+  ctx.fillStyle = `rgba(160, 150, 140, ${0.45 * fade})`;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawSpawnMark(ctx: CanvasRenderingContext2D, e: Effect, ts: number, fade: number, zoom: number): void {
+  const cx = e.x * ts + ts / 2;
+  const cy = e.y * ts + ts / 2;
+  const r = ts * 0.7 * (1 - fade);
+  ctx.strokeStyle = `rgba(200, 80, 80, ${fade})`;
+  ctx.lineWidth = 3 / zoom;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.stroke();
 }

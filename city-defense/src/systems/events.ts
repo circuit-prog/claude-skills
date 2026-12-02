@@ -9,6 +9,7 @@ import { UNITS } from '../data/units.ts';
 import { ENEMIES } from '../data/enemies.ts';
 import { CONFIG } from '../data/config.ts';
 import { getBuildingAt, inBounds } from '../world/tilemap.ts';
+import { play } from '../engine/audio.ts';
 
 // Daily spawn probability when no event is showing and nothing is queued
 // for today. Tuned so the player sees roughly one event every 5-7 days.
@@ -26,6 +27,7 @@ export function advanceEventsDay(world: World): void {
     const queued = world.queuedEvents.splice(dueIdx, 1)[0]!;
     if (findEvent(queued.defId)) {
       world.pendingEventId = queued.defId;
+      play('event');
       return;
     }
   }
@@ -36,7 +38,10 @@ export function advanceEventsDay(world: World): void {
   if (nextFloat(world.rng) > DAILY_SPAWN_CHANCE) return;
 
   const candidate = pickEligibleEvent(world);
-  if (candidate) world.pendingEventId = candidate.id;
+  if (candidate) {
+    world.pendingEventId = candidate.id;
+    play('event');
+  }
 }
 
 function pickEligibleEvent(world: World): EventDef | null {

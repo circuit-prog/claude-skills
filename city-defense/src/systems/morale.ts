@@ -3,6 +3,7 @@ import { effectiveBuff } from '../world/world.ts';
 import { each, getComponent } from '../ecs/store.ts';
 import { buildingDef } from '../data/buildings.ts';
 import { CONFIG } from '../data/config.ts';
+import { play } from '../engine/audio.ts';
 import { nextInt } from '../engine/rng.ts';
 import { daysOfFoodRemaining } from './food.ts';
 import { disloyalMoralePenalty } from './notables.ts';
@@ -98,6 +99,7 @@ export function updateRevoltDay(world: World): void {
 
   if (world.population.rioting && morale < revoltAt) {
     world.gameOver = { reason: 'revolt', day: world.day };
+    play('alert');
   }
 }
 

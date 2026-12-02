@@ -7,6 +7,7 @@ import { CONFIG } from '../data/config.ts';
 import { effectiveBuff } from '../world/world.ts';
 import { garrisonStrengthMultiplier } from './notables.ts';
 import { getBuildingAt, inBounds } from '../world/tilemap.ts';
+import { hitFlash, deathBurst, arrowShot } from './effects.ts';
 
 // Per-tick: each soldier acts based on duty. Cooldown-gated; cheap to run.
 export function advanceSoldiersTick(world: World): void {
@@ -98,8 +99,11 @@ function maybeAttackAdjacent(world: World, id: EntityId, soldier: Soldier): void
   const enemyDef = ENEMIES[e.kind];
   const dmg = Math.max(1, Math.round((def.attack * attackBuff * captainMult) - enemyDef.defence * 0.5));
   ehp.hp -= dmg;
+  if (def.ranged) arrowShot(pos.x, pos.y, tpos.x, tpos.y);
+  hitFlash(tpos.x, tpos.y);
   if (ehp.hp <= 0) {
     ehp.hp = 0;
+    deathBurst(tpos.x, tpos.y);
     world.components.enemy.map.delete(target);
     world.components.position.map.delete(target);
     world.components.health.map.delete(target);

@@ -1,6 +1,7 @@
 import type { World } from '../world/world.ts';
 import type { Milestone } from '../data/milestones.ts';
 import { MILESTONES, findMilestone } from '../data/milestones.ts';
+import { play } from '../engine/audio.ts';
 
 // Daily: fire any milestone whose day matches and that hasn't played yet.
 // One milestone per day max — if two land on the same day, the second one
@@ -12,6 +13,7 @@ export function maybeFireMilestoneDay(world: World): Milestone | null {
     world.firedMilestones.push(m.id);
     world.pendingMilestoneId = m.id;
     applyTriggers(world, m);
+    play('event');
     return m;
   }
   return null;
